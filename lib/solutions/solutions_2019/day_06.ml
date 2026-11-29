@@ -32,7 +32,7 @@ let total_routes map =
     total + loop key 0)
 ;;
 
-let dist_from_root (map : map) node =
+let path_from_node_to_root (map : map) node =
   let rec loop key accum =
     match Map.find map key with
     | None -> if String.equal key node then Some accum else None
@@ -63,10 +63,12 @@ let solve ~input =
   let map = build_map data in
   let part_01 = total_routes map in
   let you_path =
-    dist_from_root map "YOU" |> Option.value_exn ~message:"failed to find YOU object"
+    path_from_node_to_root map "YOU"
+    |> Option.value_exn ~message:"failed to find YOU object"
   in
   let san_path =
-    dist_from_root map "SAN" |> Option.value_exn ~message:"failed to find SAN object"
+    path_from_node_to_root map "SAN"
+    |> Option.value_exn ~message:"failed to find SAN object"
   in
   let index =
     find_first_common_ancestor_index you_path san_path
