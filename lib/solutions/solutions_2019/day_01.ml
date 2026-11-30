@@ -1,5 +1,4 @@
 open Base
-open Stdio
 
 let process_masses data ~(f : int -> int) =
   List.fold data ~init:0 ~f:(fun acc x -> acc + f x)

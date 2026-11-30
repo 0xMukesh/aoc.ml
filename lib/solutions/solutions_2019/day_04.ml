@@ -1,5 +1,4 @@
 open Base
-open Stdio
 
 let is_monotonic s =
   let rec loop i accum =

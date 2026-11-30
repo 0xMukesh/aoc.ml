@@ -1,5 +1,4 @@
 open Base
-open Stdio
 open Core
 
 type search_error =

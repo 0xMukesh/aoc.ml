@@ -1,5 +1,4 @@
 open Base
-open Stdio
 open Core
 
 let drop_first_occurence l x =

@@ -1,5 +1,4 @@
 open Base
-open Stdio
 
 type dir =
   | Up
