@@ -1,22 +1,29 @@
 open Base
+open Core
 open Stdio
 
 type intcode_parameter_mode =
   | Position
   | Immediate
+  | Relative
 [@@deriving enum, eq]
 
-type double_param_modes = intcode_parameter_mode * intcode_parameter_mode [@@deriving eq]
+type double_params_mode = intcode_parameter_mode * intcode_parameter_mode [@@deriving eq]
+
+type triple_params_mode =
+  intcode_parameter_mode * intcode_parameter_mode * intcode_parameter_mode
+[@@deriving eq]
 
 type intcode_ops =
-  | Add of double_param_modes
-  | Multiply of double_param_modes
-  | Input
+  | Add of triple_params_mode
+  | Multiply of triple_params_mode
+  | Input of intcode_parameter_mode
   | Output of intcode_parameter_mode
-  | JumpIfTrue of double_param_modes
-  | JumpIfFalse of double_param_modes
-  | LessThan of double_param_modes
-  | Equals of double_param_modes
+  | JumpIfTrue of double_params_mode
+  | JumpIfFalse of double_params_mode
+  | LessThan of triple_params_mode
+  | Equals of triple_params_mode
+  | AdjustRelativeBase of intcode_parameter_mode
   | Halt
 [@@deriving eq]
 
@@ -31,114 +38,166 @@ type intcode_status =
   | Halted
   | Waiting
 
+type intcode_result = intcode_status * int * int list
+
 let ( let* ) result f = Result.bind result ~f
 
 let parse_op op =
   let base = op % 100 in
-  let parse_param_mode mode =
-    match intcode_parameter_mode_of_enum mode with
-    | Some v -> Ok v
-    | None -> Error (Unknown_param_mode mode)
+  let mode n =
+    let divisor =
+      match n with
+      | 1 -> 100
+      | 2 -> 1_000
+      | _ -> 10_000
+    in
+    let value = op / divisor % 10 in
+    match intcode_parameter_mode_of_enum value with
+    | Some enum -> Ok enum
+    | None -> Error (Unknown_param_mode value)
   in
-  let parse_single_param op =
-    let* param_mode = parse_param_mode (op / 100 % 10) in
-    Ok (Output param_mode)
+  let one f =
+    let* a = mode 1 in
+    Ok (f a)
   in
-  let parse_double_params op base =
-    let* param_one_mode = parse_param_mode (op / 100 % 10) in
-    let* param_two_mode = parse_param_mode (op / 1000 % 10) in
-    let params = param_one_mode, param_two_mode in
-    match base with
-    | 1 -> Ok (Add params)
-    | 2 -> Ok (Multiply params)
-    | 5 -> Ok (JumpIfTrue params)
-    | 6 -> Ok (JumpIfFalse params)
-    | 7 -> Ok (LessThan params)
-    | 8 -> Ok (Equals params)
-    | _ -> Error (Unknown_opcode op)
+  let two f =
+    let* a = mode 1 in
+    let* b = mode 2 in
+    Ok (f (a, b))
+  in
+  let three f =
+    let* a = mode 1 in
+    let* b = mode 2 in
+    let* c = mode 3 in
+    Ok (f (a, b, c))
   in
   match base with
-  | 1 | 2 | 5 | 6 | 7 | 8 -> parse_double_params op base
-  | 3 -> Ok Input
-  | 4 -> parse_single_param op
+  | 1 -> three (fun p -> Add p)
+  | 2 -> three (fun p -> Multiply p)
+  | 3 -> one (fun p -> Input p)
+  | 4 -> one (fun p -> Output p)
+  | 5 -> two (fun p -> JumpIfTrue p)
+  | 6 -> two (fun p -> JumpIfFalse p)
+  | 7 -> three (fun p -> LessThan p)
+  | 8 -> three (fun p -> Equals p)
+  | 9 -> one (fun p -> AdjustRelativeBase p)
   | 99 -> Ok Halt
-  | _ -> Error (Unknown_opcode op)
+  | _ -> Error (Unknown_opcode base)
 ;;
 
 let run_intcode ?(inputs = []) program ~pc =
-  let n = Array.length program in
+  let memory = ref (Array.copy program) in
   let inputs = ref inputs in
   let outputs = ref [] in
+  let relative_base = ref 0 in
 
-  let check_pos pos =
-    if pos >= 0 && pos < n then Ok () else Error (Memory_out_of_bounds pos)
+  let check_addr addr =
+    if addr < 0
+    then Error (Memory_out_of_bounds addr)
+    else (
+      let len = Array.length !memory in
+      if addr >= len
+      then (
+        let new_len = Int.max (addr + 1) (len * 2) in
+        let extended = Array.create ~len:new_len 0 in
+        Array.blit ~src:!memory ~src_pos:0 ~dst:extended ~dst_pos:0 ~len;
+        memory := extended);
+      Ok ())
   in
 
-  let read_param mode offset =
-    let* () = check_pos offset in
-    let n = program.(offset) in
-    if equal_intcode_parameter_mode mode Position then Ok program.(n) else Ok n
+  let read addr =
+    let* () = check_addr addr in
+    Ok !memory.(addr)
   in
 
-  let handle_binary pc param_modes ~f =
-    let param_one_mode, param_two_mode = param_modes in
-    let* a = read_param param_one_mode (pc + 1) in
-    let* b = read_param param_two_mode (pc + 2) in
-    let result_pos = program.(pc + 3) in
+  let write addr value =
+    let* () = check_addr addr in
+    !memory.(addr) <- value;
+    Ok ()
+  in
+
+  let resolve_param mode offset =
+    let* raw = read offset in
+    match mode with
+    | Position -> read raw
+    | Immediate -> Ok raw
+    | Relative -> read (!relative_base + raw)
+  in
+
+  let resolve_addr mode offset =
+    let* raw = read offset in
+    match mode with
+    | Position -> Ok raw
+    | Immediate -> Error (Unknown_param_mode 1)
+    | Relative -> Ok (!relative_base + raw)
+  in
+
+  let handle_binary pc (m1, m2, m3) ~f =
+    let* a = resolve_param m1 (pc + 1) in
+    let* b = resolve_param m2 (pc + 2) in
+    let* dest = resolve_addr m3 (pc + 3) in
     let result = f a b in
-    program.(result_pos) <- result;
+    let* () = write dest result in
     Ok (pc + 4)
   in
 
-  let handle_input pc =
-    let result_pos = program.(pc + 1) in
+  let handle_input pc mode =
+    let* dest = resolve_addr mode (pc + 1) in
     match !inputs with
     | [] -> Error Missing_input
     | v :: rest ->
       inputs := rest;
-      program.(result_pos) <- v;
+      let* () = write dest v in
       Ok (pc + 2)
   in
 
-  let handle_output pc param_mode =
-    let* value = read_param param_mode (pc + 1) in
+  let handle_output pc mode =
+    let* value = resolve_param mode (pc + 1) in
     outputs := value :: !outputs;
     Ok (pc + 2)
   in
 
-  let handle_jump pc param_modes ~f =
-    let param_one_mode, param_two_mode = param_modes in
-    let* cond = read_param param_one_mode (pc + 1) in
-    let* jump_to = read_param param_two_mode (pc + 2) in
+  let handle_jump pc (m1, m2) ~f =
+    let* cond = resolve_param m1 (pc + 1) in
+    let* jump_to = resolve_param m2 (pc + 2) in
     if f cond then Ok jump_to else Ok (pc + 3)
   in
 
+  let handle_adjust_relative_base pc mode =
+    let* value = resolve_param mode (pc + 1) in
+    relative_base := !relative_base + value;
+    Ok (pc + 2)
+  in
+
   let rec loop pc =
-    if pc < 0 || pc >= n
-    then Error (Memory_out_of_bounds pc)
-    else
-      let* op = parse_op program.(pc) in
-      match op with
-      | Halt -> Ok (Halted, pc)
-      | Input when List.is_empty !inputs -> Ok (Waiting, pc)
-      | _ ->
-        let* pc =
-          match op with
-          | Add param_modes -> handle_binary pc param_modes ~f:( + )
-          | Multiply param_modes -> handle_binary pc param_modes ~f:( * )
-          | Input -> handle_input pc
-          | Output param_mode -> handle_output pc param_mode
-          | JumpIfTrue param_modes -> handle_jump pc param_modes ~f:(fun x -> x <> 0)
-          | JumpIfFalse param_modes -> handle_jump pc param_modes ~f:(fun x -> x = 0)
-          | LessThan param_modes ->
-            handle_binary pc param_modes ~f:(fun x y -> if x < y then 1 else 0)
-          | Equals param_modes ->
-            handle_binary pc param_modes ~f:(fun x y -> if x = y then 1 else 0)
-          | _ -> assert false
-        in
-        loop pc
+    let* raw_op = read pc in
+    let* op = parse_op raw_op in
+    match op with
+    | Halt -> Ok (Halted, pc)
+    | Input _ when List.is_empty !inputs -> Ok (Waiting, pc)
+    | _ ->
+      let* pc =
+        match op with
+        | Add modes -> handle_binary pc modes ~f:( + )
+        | Multiply modes -> handle_binary pc modes ~f:( * )
+        | Input mode -> handle_input pc mode
+        | Output mode -> handle_output pc mode
+        | JumpIfTrue modes -> handle_jump pc modes ~f:(fun x -> x <> 0)
+        | JumpIfFalse modes -> handle_jump pc modes ~f:(fun x -> x = 0)
+        | LessThan modes -> handle_binary pc modes ~f:(fun x y -> if x < y then 1 else 0)
+        | Equals modes -> handle_binary pc modes ~f:(fun x y -> if x = y then 1 else 0)
+        | AdjustRelativeBase mode -> handle_adjust_relative_base pc mode
+        | _ -> assert false
+      in
+      loop pc
   in
   match loop pc with
   | Ok (status, pc) -> Ok (status, pc, List.rev !outputs)
   | Error err -> Error err
+;;
+
+let run_intcode_exn ?inputs program ~pc ~(f : intcode_result -> 'a) =
+  match run_intcode program ~pc ?inputs with
+  | Ok result -> f result
+  | Error err -> failwith @@ sprintf "Failed to run intcode: %s" (show_intcode_error err)
 ;;

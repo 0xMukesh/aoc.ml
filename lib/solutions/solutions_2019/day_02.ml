@@ -6,11 +6,10 @@ type search_error =
   | No_pair_found
 [@@deriving show]
 
-let run_modified_intcode input =
-  input.(1) <- 12;
-  input.(2) <- 2;
-
-  Utils.run_intcode input ~pc:0
+let run_modified_intcode program =
+  program.(1) <- 12;
+  program.(2) <- 2;
+  Utils.run_intcode_exn program ~pc:0 ~f:(fun _ -> program.(0))
 ;;
 
 let find_suitable_pairs input ~desired_result =
@@ -36,12 +35,7 @@ let find_suitable_pairs input ~desired_result =
 
 let solve ~input =
   let data = Utils.read_intcode_input_from_file ~path:input in
-  let part_01 =
-    let program = Array.copy data in
-    match run_modified_intcode program with
-    | Ok _ -> program.(0)
-    | Error err -> failwith @@ sprintf "Error: %s" (Utils.show_intcode_error err)
-  in
+  let part_01 = run_modified_intcode (Array.copy data) in
   let part_02 =
     match find_suitable_pairs data ~desired_result:19690720 with
     | Ok (noun, verb) -> (100 * noun) + verb

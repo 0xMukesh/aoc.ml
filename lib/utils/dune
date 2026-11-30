@@ -1,6 +1,6 @@
 (library
  (name utils)
- (libraries base stdio)
+ (libraries base core stdio)
  (preprocess (pps
   ppx_deriving.show
   ppx_deriving.enum

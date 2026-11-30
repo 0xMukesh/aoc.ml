@@ -1,6 +1,5 @@
 open Base
 open Core
-open Stdio
 
 let transpose layers =
   let rec loop rows acc =

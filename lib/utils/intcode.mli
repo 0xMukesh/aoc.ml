@@ -9,8 +9,17 @@ type intcode_status =
   | Halted
   | Waiting
 
+type intcode_result = intcode_status * int * int list
+
 val run_intcode
   :  ?inputs:int list
   -> int array
   -> pc:int
-  -> (intcode_status * int * int list, intcode_error) result
+  -> (intcode_result, intcode_error) Result.t
+
+val run_intcode_exn
+  :  ?inputs:int list
+  -> int array
+  -> pc:int
+  -> f:(intcode_result -> 'a)
+  -> 'a
