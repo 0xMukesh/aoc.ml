@@ -27,6 +27,10 @@ type intcode_error =
   | Missing_input
 [@@deriving show]
 
+type intcode_status =
+  | Halted
+  | Waiting
+
 let ( let* ) result f = Result.bind result ~f
 
 let parse_op op =
@@ -61,7 +65,7 @@ let parse_op op =
   | _ -> Error (Unknown_opcode op)
 ;;
 
-let run_intcode ?(inputs = []) program =
+let run_intcode ?(inputs = []) program ~pc =
   let n = Array.length program in
   let inputs = ref inputs in
   let outputs = ref [] in
@@ -114,9 +118,10 @@ let run_intcode ?(inputs = []) program =
     then Error (Memory_out_of_bounds pc)
     else
       let* op = parse_op program.(pc) in
-      if equal_intcode_ops op Halt
-      then Ok pc
-      else
+      match op with
+      | Halt -> Ok (Halted, pc)
+      | Input when List.is_empty !inputs -> Ok (Waiting, pc)
+      | _ ->
         let* pc =
           match op with
           | Add param_modes -> handle_binary pc param_modes ~f:( + )
@@ -133,7 +138,7 @@ let run_intcode ?(inputs = []) program =
         in
         loop pc
   in
-  match loop 0 with
-  | Ok _ -> Ok (program.(0), List.rev !outputs)
-  | Error message -> Error message
+  match loop pc with
+  | Ok (status, pc) -> Ok (status, pc, List.rev !outputs)
+  | Error err -> Error err
 ;;

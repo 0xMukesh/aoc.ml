@@ -5,4 +5,12 @@ type intcode_error =
   | Missing_input
 [@@deriving show]
 
-val run_intcode : ?inputs:int list -> int array -> (int * int list, intcode_error) result
+type intcode_status =
+  | Halted
+  | Waiting
+
+val run_intcode
+  :  ?inputs:int list
+  -> int array
+  -> pc:int
+  -> (intcode_status * int * int list, intcode_error) result

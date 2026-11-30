@@ -3,8 +3,8 @@ open Core
 let solve ~input =
   let data = Utils.read_intcode_input_from_file ~path:input in
   let execute_program data ~inputs =
-    match Utils.run_intcode data ~inputs with
-    | Ok (_, outputs) -> outputs
+    match Utils.run_intcode data ~inputs ~pc:0 with
+    | Ok (_, _, outputs) -> outputs
     | Error err -> failwith @@ sprintf "Error: %s" (Utils.show_intcode_error err)
   in
   let part_01 = execute_program (Array.copy data) ~inputs:[ 1 ] in
