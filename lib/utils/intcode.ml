@@ -86,7 +86,7 @@ let parse_op op =
 ;;
 
 let run_intcode ?(inputs = []) program ~pc =
-  let memory = ref (Array.copy program) in
+  let memory = ref program in
   let inputs = ref inputs in
   let outputs = ref [] in
   let relative_base = ref 0 in
