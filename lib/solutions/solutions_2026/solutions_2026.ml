@@ -1,0 +1,5 @@
+let solve ~day ~input =
+  match day with
+  | 1 -> Day_01.solve ~input
+  | _ -> failwith (Printf.sprintf "could not find solution for day %d" day)
+;;
