@@ -13,38 +13,34 @@ let color_to_int c =
 ;;
 
 let solve ~input =
-  let data = Utils.read_lines ~path:input |> List.hd_exn in
+  let colors =
+    Utils.read_lines ~path:input
+    |> List.hd_exn
+    |> String.to_list
+    |> List.map ~f:color_to_int
+  in
   let part_01, _ =
-    String.fold data ~init:(0, 0) ~f:(fun (acc, prev) c ->
-      let idx = color_to_int c in
-      let d =
-        if idx = prev
-        then 6
-        else (
-          let diff = idx - prev in
-          if diff < 0 then 6 + diff else diff)
-      in
-      acc + d, idx)
+    List.fold colors ~init:(0, 0) ~f:(fun (acc, prev) idx ->
+      acc + ((idx - prev - 1) % 6) + 1, idx)
   in
   let counts =
-    String.fold
-      data
+    List.fold
+      colors
       ~init:(Map.empty (module Int))
-      ~f:(fun map c ->
-        Map.update map (color_to_int c) ~f:(fun o ->
+      ~f:(fun map idx ->
+        Map.update map idx ~f:(fun o ->
           match o with
           | None -> 1
           | Some v -> v + 1))
   in
   let part_02, _, _ =
-    String.fold data ~init:(0, 0, counts) ~f:(fun (acc, prev, counts) c ->
-      let idx = color_to_int c in
+    List.fold colors ~init:(0, 0, counts) ~f:(fun (acc, prev, counts) idx ->
       let rec next d =
         if d < 1 then failwith @@ sprintf "couldn't find next waypoint for index: %d" idx;
-        let color = (idx + d) % 6 in
-        match Map.find counts color with
+        let waypoint = (idx + d) % 6 in
+        match Map.find counts waypoint with
         | None | Some 0 -> next (d - 1)
-        | Some v -> d, color, Map.set counts ~key:color ~data:(v - 1)
+        | Some v -> d, waypoint, Map.set counts ~key:waypoint ~data:(v - 1)
       in
       let d, color, counts = next 6 in
       acc + d, color, counts)
