@@ -19,9 +19,10 @@ let solve ~input =
     |> String.to_list
     |> List.map ~f:color_to_int
   in
-  let part_01, _ =
+  let part_01 =
     List.fold colors ~init:(0, 0) ~f:(fun (acc, prev) idx ->
       acc + ((idx - prev - 1) % 6) + 1, idx)
+    |> fst
   in
   let counts =
     List.fold
@@ -33,17 +34,18 @@ let solve ~input =
           | None -> 1
           | Some v -> v + 1))
   in
-  let part_02, _, _ =
-    List.fold colors ~init:(0, 0, counts) ~f:(fun (acc, prev, counts) idx ->
+  let part_02 =
+    List.fold colors ~init:(0, counts) ~f:(fun (acc, counts) idx ->
       let rec next d =
         if d < 1 then failwith @@ sprintf "couldn't find next waypoint for index: %d" idx;
         let waypoint = (idx + d) % 6 in
         match Map.find counts waypoint with
         | None | Some 0 -> next (d - 1)
-        | Some v -> d, waypoint, Map.set counts ~key:waypoint ~data:(v - 1)
+        | Some v -> d, Map.set counts ~key:waypoint ~data:(v - 1)
       in
-      let d, color, counts = next 6 in
-      acc + d, color, counts)
+      let d, counts = next 6 in
+      acc + d, counts)
+    |> fst
   in
   Solution.make ~f:Int.to_string ~part_01 ~part_02
 ;;
