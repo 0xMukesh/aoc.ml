@@ -9,6 +9,5 @@ let solve ~day ~input =
   | 7 -> Day_07.solve ~input
   | 8 -> Day_08.solve ~input
   | 9 -> Day_09.solve ~input
-  | 10 -> Day_10.solve ~input
   | _ -> failwith (Printf.sprintf "could not find solution for day %d" day)
 ;;
