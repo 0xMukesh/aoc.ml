@@ -2,47 +2,46 @@ open Base
 open Core
 open Stdio
 
-let count_squares data ~count_rotated =
-  let n_rows = Array.length data in
-  let n_cols = String.length data.(0) in
-  let is_out_of_bounds i j = i < 0 || j < 0 || i >= n_rows || j >= n_cols in
-  let all_same ch a b c = Char.equal ch a && Char.equal ch b && Char.equal ch c in
-  let max_side_length = min n_rows n_cols in
-  let max_dr = if count_rotated then max_side_length - 1 else 0 in
-  Array.foldi data ~init:0 ~f:(fun i acc row ->
-    String.foldi row ~init:acc ~f:(fun j acc ch ->
-      if Char.equal ch '#'
-      then (
-        let rec loop acc dr dc =
-          (* For counting non-rotated squares only, dr = 0 *)
-          if dr > max_dr
-          then acc
-          else if dc >= max_side_length
-          then loop acc (dr + 1) 1
-          else (
-            (* Ref: https://files.0xc84.fyi/dump/aoc-y26d03p02.png *)
-            let vi, vj = dr, dc in
-            let wi, wj = -dc, dr in
-            let ai, aj = i + vi, j + vj in
-            let bi, bj = i + wi, j + wj in
-            let ci, cj = i + vi + wi, j + vj + wj in
-            let acc =
-              if
-                is_out_of_bounds ai aj || is_out_of_bounds bi bj || is_out_of_bounds ci cj
-              then acc
-              else if all_same ch data.(ai).[aj] data.(bi).[bj] data.(ci).[cj]
-              then acc + 1
-              else acc
-            in
-            loop acc dr (dc + 1))
-        in
-        loop acc 0 1)
-      else acc))
+module Point = struct
+  module T = struct
+    type t = int * int [@@deriving compare, sexp]
+  end
+
+  include T
+  include Comparator.Make (T)
+end
+
+let count_squares trees set ~count_rotated =
+  let check (x1, y1) (x2, y2) =
+    let dr = x2 - x1 in
+    let dc = y2 - y1 in
+    (if count_rotated then true else abs dr = abs dc)
+    && (dr + dc) % 2 = 0
+    && Set.mem set (x1 + ((dr + dc) / 2), y1 + ((dc - dr) / 2))
+    && Set.mem set (x1 + ((dr - dc) / 2), y1 + ((dc + dr) / 2))
+  in
+  let rec loop acc p1 tl =
+    let acc =
+      List.fold tl ~init:acc ~f:(fun acc p2 -> if check p1 p2 then acc + 1 else acc)
+    in
+    match tl with
+    | p1 :: tl -> loop acc p1 tl
+    | _ -> acc / 2
+  in
+  match trees with
+  | hd :: tl -> loop 0 hd tl
+  | _ -> failwith "no trees found"
 ;;
 
 let solve ~input =
   let data = Utils.read_lines ~path:input |> Array.of_list in
-  let part_01 = count_squares data ~count_rotated:false in
-  let part_02 = count_squares data ~count_rotated:true in
+  let trees =
+    Array.foldi data ~init:[] ~f:(fun i acc row ->
+      String.foldi row ~init:acc ~f:(fun j acc ch ->
+        if Char.equal ch '#' then (i, j) :: acc else acc))
+  in
+  let set = Set.of_list (module Point) trees in
+  let part_01 = count_squares trees set ~count_rotated:false in
+  let part_02 = count_squares trees set ~count_rotated:true in
   Solution.make ~f:Int.to_string ~part_01 ~part_02
 ;;
