@@ -21,7 +21,7 @@ let count_squares data ~count_rotated =
           then loop acc (dr + 1) 1
           else (
             let vi, vj = dr, dc in
-            let wi, wj = dc, -dr in
+            let wi, wj = -dc, dr in
             let ai, aj = i + vi, j + vj in
             let bi, bj = i + wi, j + wj in
             let ci, cj = i + vi + wi, j + vj + wj in
