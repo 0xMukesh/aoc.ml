@@ -20,6 +20,7 @@ let count_squares data ~count_rotated =
           else if dc >= max_side_length
           then loop acc (dr + 1) 1
           else (
+            (* Ref: https://files.0xc84.fyi/dump/aoc-y26d03p02.png *)
             let vi, vj = dr, dc in
             let wi, wj = -dc, dr in
             let ai, aj = i + vi, j + vj in
