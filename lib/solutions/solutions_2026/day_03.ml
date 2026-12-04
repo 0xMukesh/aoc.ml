@@ -1,5 +1,4 @@
 open Base
-open Core
 open Stdio
 
 module Point = struct
