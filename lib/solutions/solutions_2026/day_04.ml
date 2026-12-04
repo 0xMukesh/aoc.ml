@@ -3,7 +3,7 @@ open Stdio
 
 let check_pattern_length line length =
   (* Slot refers to the index in the pattern sequence *)
-  let rec loop slot offset last =
+  let rec loop slot offset color =
     if slot >= length
     then true
     else (
@@ -11,12 +11,12 @@ let check_pattern_length line length =
       if curr >= String.length line
       then loop (slot + 1) 0 '?'
       else if Char.equal line.[curr] '?'
-      then loop slot (offset + 1) last
-      else if Char.equal last '?'
+      then loop slot (offset + 1) color
+      else if Char.equal color '?'
       then loop slot (offset + 1) line.[curr]
-      else if not (Char.equal last line.[curr])
+      else if not (Char.equal color line.[curr])
       then false
-      else loop slot (offset + 1) last)
+      else loop slot (offset + 1) color)
   in
   loop 0 0 '?'
 ;;
