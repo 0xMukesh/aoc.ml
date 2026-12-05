@@ -1,5 +1,4 @@
 open Base
-open Stdio
 
 let check_pattern_length line length =
   (* Slot refers to the index in the pattern sequence *)
